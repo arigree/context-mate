@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld("api", {
   createNote: (note) => ipcRenderer.invoke("create-note", note),
   exportNotes: () => ipcRenderer.invoke("export-notes"),
   importNotes: () => ipcRenderer.invoke("import-notes"),
+  deleteNote: (id) => ipcRenderer.invoke("delete-note", id),
 });

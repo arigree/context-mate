@@ -1,9 +1,8 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, dialog } from "electron";
 import path from "path";
 import fs from "fs";
 import Database from "better-sqlite3";
 import { fileURLToPath } from "url";
-import { dialog } from "electron";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +14,7 @@ function initDatabase() {
   try {
     const dbPath = path.join(app.getPath("userData"), "contextmate.db");
     db = new Database(dbPath);
+
     db.exec(`
       CREATE TABLE IF NOT EXISTS notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,7 +25,6 @@ function initDatabase() {
         created_at TEXT DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    console.log("DB initialized at", dbPath);
   } catch (err) {
     console.error("DB init error:", err);
     throw err;
@@ -38,21 +37,18 @@ async function tryLoadDevURL(win, urls) {
       await win.loadURL(u);
       console.log("Loaded dev URL:", u);
       return true;
-    } catch (err) {
-      console.warn("Failed to load dev URL:", u, err?.message || err);
-    }
+    } catch (_) {}
   }
   return false;
 }
 
 function createWindow() {
   const preloadPath = path.join(__dirname, "preload.js");
-  console.log("Resolved preload path:", preloadPath);
-  console.log("Preload exists?", fs.existsSync(preloadPath));
 
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 800,
+    backgroundColor: "#0F1724",
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -60,28 +56,34 @@ function createWindow() {
     },
   });
 
+  const isDev = !app.isPackaged;
+
   const candidates = [
     process.env.VITE_DEV_SERVER_URL,
     "http://localhost:5173",
+    "http://localhost:5174",
     "http://localhost:3000",
   ].filter(Boolean);
 
   tryLoadDevURL(mainWindow, candidates).then((found) => {
     if (!found) {
       const indexPath = path.join(__dirname, "../react/build/index.html");
-      mainWindow.loadFile(indexPath).catch((err) => {
-        console.error("Fallback loadFile failed:", err);
-      });
-    } else {
-      mainWindow.webContents.openDevTools();
+      mainWindow
+        .loadFile(indexPath)
+        .catch((err) =>
+          console.error("Failed to load packaged index.html:", err)
+        );
     }
+    // for testing
+    // if (isDev) {
+    //   mainWindow.webContents.openDevTools({ mode: "detach" });
+    // }
   });
 }
 
 ipcMain.handle("get-notes", () => {
   try {
-    const stmt = db.prepare("SELECT * FROM notes ORDER BY created_at DESC");
-    return stmt.all();
+    return db.prepare("SELECT * FROM notes ORDER BY created_at DESC").all();
   } catch (err) {
     console.error("get-notes failed", err);
     return [];
@@ -112,12 +114,15 @@ ipcMain.handle("export-notes", async () => {
     const notes = db
       .prepare("SELECT * FROM notes ORDER BY created_at DESC")
       .all();
+
     const { filePath, canceled } = await dialog.showSaveDialog({
       title: "Export ContextMate notes",
       defaultPath: `contextmate-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: "JSON", extensions: ["json"] }],
     });
+
     if (canceled || !filePath) return { canceled: true };
+
     fs.writeFileSync(filePath, JSON.stringify(notes, null, 2), "utf-8");
     return { canceled: false, filePath };
   } catch (err) {
@@ -133,14 +138,16 @@ ipcMain.handle("import-notes", async () => {
       properties: ["openFile"],
       filters: [{ name: "JSON", extensions: ["json"] }],
     });
-    if (canceled || !filePaths || filePaths.length === 0)
-      return { canceled: true };
-    const buf = fs.readFileSync(filePaths[0], "utf-8");
-    const items = JSON.parse(buf);
+    if (canceled || !filePaths?.length) return { canceled: true };
+
+    const raw = fs.readFileSync(filePaths[0], "utf-8");
+    const items = JSON.parse(raw);
+
     const insert = db.prepare(`
       INSERT INTO notes (title, body, tags, source_url, created_at)
       VALUES (@title, @body, @tags, @source_url, @created_at)
     `);
+
     const insertMany = db.transaction((rows) => {
       for (const r of rows) {
         insert.run({
@@ -152,6 +159,7 @@ ipcMain.handle("import-notes", async () => {
         });
       }
     });
+
     insertMany(items);
     return { canceled: false, imported: items.length };
   } catch (err) {
@@ -160,10 +168,20 @@ ipcMain.handle("import-notes", async () => {
   }
 });
 
+ipcMain.handle("delete-note", (event, id) => {
+  try {
+    const stmt = db.prepare("DELETE FROM notes WHERE id = ?");
+    const info = stmt.run(id);
+    return { success: info.changes > 0 };
+  } catch (err) {
+    console.error("delete-note failed", err);
+    return { success: false, error: String(err) };
+  }
+});
+
 app.whenReady().then(() => {
   initDatabase();
   createWindow();
-
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

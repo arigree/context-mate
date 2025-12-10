@@ -9,17 +9,58 @@ export default function NoteEditor({ onSaved }) {
 
   const save = async () => {
     await createNote({ title, body, tags, sourceUrl });
-    setTitle(""); setBody(""); setTags(""); setSourceUrl("");
+    setTitle("");
+    setBody("");
+    setTags("");
+    setSourceUrl("");
     if (onSaved) onSaved();
   };
 
   return (
-    <div style={{ border: "1px solid #ddd", padding: 12, borderRadius: 8 }}>
-      <input placeholder="Title" value={title} onChange={e=>setTitle(e.target.value)} style={{width:"100%", marginBottom:8}}/>
-      <textarea placeholder="Body or code snippet" value={body} onChange={e=>setBody(e.target.value)} rows={6} style={{width:"100%", marginBottom:8}}/>
-      <input placeholder="tags (comma separated)" value={tags} onChange={e=>setTags(e.target.value)} style={{width:"100%", marginBottom:8}}/>
-      <input placeholder="source URL (optional)" value={sourceUrl} onChange={e=>setSourceUrl(e.target.value)} style={{width:"100%", marginBottom:8}}/>
-      <button onClick={save}>Save</button>
+    <div className="panel note-editor">
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <div>
+          <div style={{ fontSize: 12, color: "var(--muted)" }}>New</div>
+          <input
+            placeholder="Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            style={{ fontSize: 16, marginTop: 6 }}
+          />
+        </div>
+        <div>
+          <button className="btn" onClick={save}>
+            Save
+          </button>
+        </div>
+      </div>
+
+      <textarea
+        placeholder="Paste code or notes..."
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        rows={6}
+        style={{ marginTop: 12 }}
+      />
+
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <input
+          placeholder="tags (comma separated)"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+        />
+        <input
+          placeholder="source URL (optional)"
+          value={sourceUrl}
+          onChange={(e) => setSourceUrl(e.target.value)}
+        />
+      </div>
     </div>
   );
 }

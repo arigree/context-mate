@@ -24,9 +24,13 @@ export default function ImportExport({ onImported }) {
   };
 
   return (
-    <div style={{ display: "flex", gap: 8 }}>
-      <button onClick={doExport}>Export JSON</button>
-      <button onClick={doImport}>Import JSON</button>
+    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <button className="btn" onClick={doExport}>
+        Export JSON
+      </button>
+      <button className="btn" onClick={doImport}>
+        Import JSON
+      </button>
     </div>
   );
 }

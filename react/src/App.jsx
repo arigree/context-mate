@@ -4,6 +4,7 @@ import NoteList from "./components/NoteList";
 import ImportExport from "./components/ImportExport";
 import useFuseSearch from "./hooks/useFuseSearch";
 import { getNotes } from "./api/notesApi";
+import "./index.css"
 
 export default function App() {
   const [notes, setNotes] = useState([]);
@@ -56,7 +57,7 @@ export default function App() {
       </div>
 
       <div style={{ overflowY: "auto", paddingRight: 8 }}>
-        {loading ? <p>Loading...</p> : <NoteList notes={visible} />}
+        {loading ? <p>Loading...</p> : <NoteList notes={visible} onDeleted={refresh} />}
       </div>
     </div>
   );

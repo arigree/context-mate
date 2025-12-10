@@ -16,3 +16,8 @@ export async function importNotesFile() {
   if (!window.api?.importNotes) throw new Error("API missing");
   return await window.api.importNotes();
 }
+
+export async function deleteNote(id) {
+  if (!window.api?.deleteNote) throw new Error("API missing");
+  return await window.api.deleteNote(id);
+}
