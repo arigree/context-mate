@@ -1,4 +1,14 @@
-// Preload script exposes safe APIs to the renderer (React)
-window.electronAPI = {
-  sendMessage: (msg) => console.log(msg)
-};
+const { contextBridge, ipcRenderer } = require("electron");
+
+try {
+  console.log("preload loaded (CommonJS)");
+} catch (err) {
+  console.error("preload top-level error", err);
+}
+
+contextBridge.exposeInMainWorld("api", {
+  getNotes: () => ipcRenderer.invoke("get-notes"),
+  createNote: (note) => ipcRenderer.invoke("create-note", note),
+  exportNotes: () => ipcRenderer.invoke("export-notes"),
+  importNotes: () => ipcRenderer.invoke("import-notes"),
+});
